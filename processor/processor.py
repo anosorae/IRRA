@@ -30,7 +30,11 @@ def do_train(start_epoch, args, model, train_loader, evaluator, optimizer,
         "mlm_loss": AverageMeter(),
         "img_acc": AverageMeter(),
         "txt_acc": AverageMeter(),
-        "mlm_acc": AverageMeter()
+        "mlm_acc": AverageMeter(),
+        "attr_total": AverageMeter(),
+        "attr_pos": AverageMeter(),
+        "attr_neg": AverageMeter(),
+        "attr_cls": AverageMeter()
     }
 
     tb_writer = SummaryWriter(log_dir=args.output_dir)

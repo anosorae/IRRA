@@ -9,7 +9,7 @@ from prettytable import PrettyTable
 import random
 import regex as re
 import copy
-
+from model.attributes import parse_caption_pairs, build_pair_phrases
 
 class BaseDataset(object):
     """
@@ -151,10 +151,43 @@ class ImageTextMLMDataset(Dataset):
         img = read_image(img_path)
         if self.transform is not None:
             img = self.transform(img)
-        
-        caption_tokens = tokenize(caption, tokenizer=self.tokenizer, text_length=self.text_length, truncate=self.truncate)
 
+        # 原始 caption tokens（用于文本编码）
+        caption_tokens = tokenize(caption, tokenizer=self.tokenizer, text_length=self.text_length,
+                                  truncate=self.truncate)
+
+        # MLM
         mlm_tokens, mlm_labels = self._build_random_masked_tokens_and_labels(caption_tokens.cpu().numpy())
+
+        # Pair-level 解析
+        pairs = parse_caption_pairs(caption, window=getattr(self, "pair_window", 6))
+        phrases = build_pair_phrases(caption, pairs)
+        max_pairs = getattr(self, "max_pairs", 6)
+        # 截断到最大数量
+        phrases = phrases[:max_pairs]
+        P = max_pairs
+
+        # tokenization（padding到 P）
+        pair_ids = []
+        for ph in phrases:
+            pair_ids.append(tokenize(ph, tokenizer=self.tokenizer, text_length=self.text_length, truncate=True))
+        # padding
+        if len(pair_ids) < P:
+            pad_tok = tokenize("", tokenizer=self.tokenizer, text_length=self.text_length, truncate=True)
+            pair_ids += [pad_tok] * (P - len(pair_ids))
+        pair_ids = torch.stack(pair_ids, dim=0)  # (P, text_len)
+        pair_mask = torch.zeros(P, dtype=torch.float32)
+        pair_mask[:len(phrases)] = 1.0
+
+        # triplet 标签（-1 表示该维未出现，不参与 CE）
+        import torch as _torch
+        color_idx = _torch.full((P,), -1, dtype=_torch.long)
+        item_idx = _torch.full((P,), -1, dtype=_torch.long)
+        pos_idx = _torch.full((P,), -1, dtype=_torch.long)
+        for i, t in enumerate(pairs[:P]):
+            color_idx[i] = t["color_idx"] if t["color_idx"] != -1 else -1
+            item_idx[i] = t["item_idx"]
+            pos_idx[i] = t["pos_idx"] if t["pos_idx"] != -1 else -1
 
         ret = {
             'pids': pid,
@@ -162,9 +195,14 @@ class ImageTextMLMDataset(Dataset):
             'images': img,
             'caption_ids': caption_tokens,
             'mlm_ids': mlm_tokens,
-            'mlm_labels': mlm_labels
+            'mlm_labels': mlm_labels,
+            # 新增：pair-level
+            'pair_ids': pair_ids,  # (P, text_len)
+            'pair_mask': pair_mask,  # (P,)
+            'pair_color_idx': color_idx,  # (P,)
+            'pair_item_idx': item_idx,  # (P,)
+            'pair_pos_idx': pos_idx,  # (P,)
         }
-
         return ret
 
     def _build_random_masked_tokens_and_labels(self, tokens):

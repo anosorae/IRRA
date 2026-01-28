@@ -80,6 +80,15 @@ def get_args():
     parser.add_argument("--attr_neg_weight", type=float, default=1.0)
     parser.add_argument("--attr_cls_weight", type=float, default=1.0)
 
+    parser.add_argument('--max_pairs', type=int, default=6, help="max phrases per caption for pair-level alignment")
+    parser.add_argument('--pair_tau', type=float, default=0.07, help="temperature for patch attention")
+    parser.add_argument('--pair_w_color', type=float, default=1.0)
+    parser.add_argument('--pair_w_item', type=float, default=1.0)
+    parser.add_argument('--pair_w_pos', type=float, default=1.0)
+    parser.add_argument('--pair_loss_weight', type=float, default=1.0)
+    parser.add_argument('--num_color_classes', type=int, default=11)
+    parser.add_argument('--num_item_classes', type=int, default=15)
+    parser.add_argument('--num_pos_classes', type=int, default=7)
 
     args = parser.parse_args()
 

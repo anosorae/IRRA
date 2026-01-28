@@ -227,9 +227,48 @@ class IRRA(nn.Module):
             else:
                 # 缺少必要字段则跳过（建议完善数据集返回）
                 pass
+            if getattr(self.args, 'use_attr_loss', False) or ('attr' in self.current_task):
+                if all(x in batch for x in ['phrase_feats', 'phrase_mask', 'phrase_attr_labels']):
+                    attr_losses = compute_attribute_loss(
+                        phrase_feats=batch['phrase_feats'],
+                        phrase_mask=batch['phrase_mask'],
+                        phrase_attr_labels=batch['phrase_attr_labels'],
+                        region_feats=image_feats[:, 1:, :],
+                        region_attr_logits=self.attr_head(image_feats[:, 1:, :]),
+                        pos_thresh=getattr(self.args, "attr_pos_thresh", 0.55),
+                        tau=getattr(self.args, "attr_tau", 0.07),
+                        margin=getattr(self.args, "attr_margin", 0.2),
+                        attr_conf_thresh=getattr(self.args, "attr_conf_thresh", 0.5),
+                        weight_pos=getattr(self.args, "attr_pos_weight", 5.0),
+                        weight_attrneg=getattr(self.args, "attr_neg_weight", 1.0),
+                        weight_attrcls=getattr(self.args, "attr_cls_weight", 1.0),
+                    )
+                    ret.update(attr_losses)
+                else:
+                    if self.training:
+                        print("[Attribute Loss] Batch缺少属性字段, 跳过 attribute_loss 计算")
+                if getattr(self.args, 'use_attr_loss', False) or ('attr' in self.current_task):
+                    if all(x in batch for x in ['phrase_feats', 'phrase_mask', 'phrase_attr_labels']):
+                        attr_losses = compute_attribute_loss(
+                            phrase_feats=batch['phrase_feats'],
+                            phrase_mask=batch['phrase_mask'],
+                            phrase_attr_labels=batch['phrase_attr_labels'],
+                            region_feats=image_feats[:, 1:, :],
+                            region_attr_logits=self.attr_head(image_feats[:, 1:, :]),
+                            pos_thresh=getattr(self.args, "attr_pos_thresh", 0.55),
+                            tau=getattr(self.args, "attr_tau", 0.07),
+                            margin=getattr(self.args, "attr_margin", 0.2),
+                            attr_conf_thresh=getattr(self.args, "attr_conf_thresh", 0.5),
+                            weight_pos=getattr(self.args, "attr_pos_weight", 5.0),
+                            weight_attrneg=getattr(self.args, "attr_neg_weight", 1.0),
+                            weight_attrcls=getattr(self.args, "attr_cls_weight", 1.0),
+                        )
+                        ret.update(attr_losses)
+                    else:
+                        if self.training:
+                            print("[Attribute Loss] Batch缺少属性字段, 跳过 attribute_loss 计算")
 
-        return ret
-
+                return ret
 
 def build_model(args, num_classes=11003):
         model = IRRA(args, num_classes)

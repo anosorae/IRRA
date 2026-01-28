@@ -117,3 +117,53 @@ def compute_cmpm(image_embeddings, text_embeddings, labels, epsilon=1e-8):
 
     return cmpm_loss
 
+def compute_attr_color(image_logits, target_dist, mask):
+    """
+    颜色对齐：当文本提及颜色时，对整组进行分类。
+    image_logits: (B, C)
+    target_dist:  (B, C) one-hot或多热点归一分布
+    mask:         (B, C) 若文本提及颜色则为1，否则全0（整组会是全1或全0）
+    Loss: 掩码化的 KL/CrossEntropy；使用log_softmax对预测分布做KL到target_dist。
+    """
+    # 预测分布
+    logp = F.log_softmax(image_logits, dim=1)  # (B, C)
+    loss = (target_dist * logp)  # (B, C)
+    loss = -loss  # NLL
+    loss = (loss * mask).sum() / (mask.sum() + 1e-8)
+    # 精度：top-1 在有标签时统计
+    pred = image_logits.argmax(dim=1)  # (B,)
+    target_idx = target_dist.argmax(dim=1)  # (B,)
+    acc_mask = (mask.sum(dim=1) > 0).float()
+    acc = ((pred == target_idx).float() * acc_mask).sum() / (acc_mask.sum() + 1e-8)
+    return loss, acc
+
+def compute_attr_pos(image_logits, target_dist, mask):
+    """
+    位置对齐：同颜色逻辑。
+    """
+    logp = F.log_softmax(image_logits, dim=1)
+    loss = -(target_dist * logp)
+    loss = (loss * mask).sum() / (mask.sum() + 1e-8)
+    pred = image_logits.argmax(dim=1)
+    target_idx = target_dist.argmax(dim=1)
+    acc_mask = (mask.sum(dim=1) > 0).float()
+    acc = ((pred == target_idx).float() * acc_mask).sum() / (acc_mask.sum() + 1e-8)
+    return loss, acc
+
+def compute_attr_items(image_logits, target_multi_hot, item_mask):
+    """
+    服饰项对齐：只奖励文本中明确提及的项（mask=1的索引）；未提及项不惩罚。
+    image_logits:      (B, I)
+    target_multi_hot:  (B, I) 仅正例索引=1，其它=0
+    item_mask:         (B, I) 与 target 一致的位置=1，其它=0（未提及项=0）
+    Loss: 掩码化 BCEWithLogits（只对正例计算）。
+    """
+    bce = nn.BCEWithLogitsLoss(reduction='none')
+    raw = bce(image_logits, target_multi_hot.float())  # (B, I)
+    loss = (raw * item_mask).sum() / (item_mask.sum() + 1e-8)
+    # 精度：对有正例的样本，统计每个正例项是否预测为正（logits>0）
+    pred_pos = (image_logits > 0).float()
+    correct = ((pred_pos == target_multi_hot.float()) * item_mask).sum()
+    total = item_mask.sum()
+    acc = correct / (total + 1e-8)
+    return loss, acc

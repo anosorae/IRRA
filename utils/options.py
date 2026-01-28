@@ -69,6 +69,27 @@ def get_args():
     parser.add_argument("--num_workers", type=int, default=8)
     parser.add_argument("--test", dest='training', default=True, action='store_false')
 
+    parser.add_argument("--use_attr_loss", action="store_true", help="Enable attribute-aware loss")
+    parser.add_argument("--num_attr_classes", type=int, default=11,
+                        help="Number of classes for chosen attribute (e.g., colors)")
+    parser.add_argument("--attr_pos_thresh", type=float, default=0.55)
+    parser.add_argument("--attr_tau", type=float, default=0.07)
+    parser.add_argument("--attr_margin", type=float, default=0.2)
+    parser.add_argument("--attr_conf_thresh", type=float, default=0.6)
+    parser.add_argument("--attr_pos_weight", type=float, default=5.0)
+    parser.add_argument("--attr_neg_weight", type=float, default=1.0)
+    parser.add_argument("--attr_cls_weight", type=float, default=1.0)
+
+    parser.add_argument('--max_pairs', type=int, default=6, help="max phrases per caption for pair-level alignment")
+    parser.add_argument('--pair_tau', type=float, default=0.07, help="temperature for patch attention")
+    parser.add_argument('--pair_w_color', type=float, default=1.0)
+    parser.add_argument('--pair_w_item', type=float, default=1.0)
+    parser.add_argument('--pair_w_pos', type=float, default=1.0)
+    parser.add_argument('--pair_loss_weight', type=float, default=1.0)
+    parser.add_argument('--num_color_classes', type=int, default=11)
+    parser.add_argument('--num_item_classes', type=int, default=15)
+    parser.add_argument('--num_pos_classes', type=int, default=7)
+
     args = parser.parse_args()
 
     return args
